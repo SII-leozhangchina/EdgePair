@@ -2,6 +2,12 @@
 <h1 align="center">EdgePair</h1>
 <p align="center">两个账户同时登录时，检查和恢复 Apple 原生通用控制。<br>
 <a href="README.md">English</a> · <a href="LICENSE">MIT 开源许可</a></p>
+
+<p align="center">
+  <strong>欢迎一起开发 EdgePair！</strong> 你可以在 <a href="https://github.com/SII-leozhangchina/EdgePair/issues">Issues</a> 里分享想法，也可以直接提交 <a href="https://github.com/SII-leozhangchina/EdgePair/pulls">Pull Request</a>。<br>
+  如果 EdgePair 帮到了你，别忘了给项目点个 ⭐ <strong>Star</strong>！
+</p>
+
 <p align="center">
 <img src="Docs/dark.png" width="42%" alt="深色模式下的已连接界面">
 <img src="Docs/ready.png" width="42%" alt="符合重连条件的界面">

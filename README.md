@@ -9,6 +9,11 @@
 </p>
 
 <p align="center">
+  <strong>Help build EdgePair!</strong> Share an idea in an <a href="https://github.com/SII-leozhangchina/EdgePair/issues">issue</a> or open a <a href="https://github.com/SII-leozhangchina/EdgePair/pulls">pull request</a>.<br>
+  If EdgePair helped you, don’t forget to give it a ⭐ <strong>Star</strong> on GitHub.
+</p>
+
+<p align="center">
   <img src="Docs/light.png" width="42%" alt="Connected state with two signed-in users and one display link">
   <img src="Docs/ready.png" width="42%" alt="A disconnected session that qualifies for recovery, in Simplified Chinese">
 </p>
