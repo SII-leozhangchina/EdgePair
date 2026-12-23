@@ -128,8 +128,10 @@ func closeTimes(_ a: String, _ b: String) -> Bool {
 }
 
 let keys = [
-  "Device views:", "Device Unavailable", "Device Lost SF", "Remote Synced Devices:",
-  "Selected circle:", "update connections:", "Target Ready: edge=", "Login Status:",
+  "Device views:", "Remote Connected Devices:", "Display Layout Links:", "Source Ready:",
+  "Target Begin:", "Source Begin:", "Magic Edge:", "Device Available", "Device Found SF",
+  "Receive Message: clock:", "Device Unavailable", "Device Lost SF", "Remote Synced Devices:",
+  "Selected circle:", "update connections:", "Target Ready:", "Login Status:",
   "Excluded the following unavailable devices", "XPC: Disconnect",
 ]
 func ucRows(_ p: Int?, _ window: [String]) throws -> [Row] {
@@ -182,6 +184,22 @@ func stamp(_ d: Date = Date()) -> String {
 func latestConnection(_ rows: [Row]) -> Row? {
   rows.last { $0.msg.contains("update connections:") }
 }
+func inputActivity(_ msg: String) -> Bool {
+  ["Target Ready:", "Source Ready:", "Target Begin:", "Source Begin:"].contains(where: msg.contains)
+}
+func cancelledByUser(_ rows: [Row], pid: Int, since: String) -> Bool {
+  rows.contains {
+    $0.pid == pid && $0.time >= since
+      && ($0.msg.hasPrefix("Login Status:") || $0.msg.contains("XPC: Disconnect"))
+  }
+}
+func newLink(_ rows: [Row], pid: Int, since: String, peer: String) -> Row? {
+  guard let e = latestConnection(rows), e.pid == pid, e.time >= since,
+    classify(e.msg) == .connected, peerID(e.msg) == peer,
+    !cancelledByUser(rows, pid: pid, since: since)
+  else { return nil }
+  return e
+}
 func emptySince(_ rows: [Row]) throws -> Row {
   guard let e = latestConnection(rows), !e.msg.contains("private"), e.msg.hasSuffix(" -> []") else {
     if latestConnection(rows)?.msg.components(separatedBy: " -> ").last?.contains("(connected)")
@@ -192,7 +210,7 @@ func emptySince(_ rows: [Row]) throws -> Row {
     throw Failure("Unknown connection state")
   }
   try require(
-    !rows.contains { $0.time >= e.time && $0.msg.contains("Target Ready: edge=") },
+    !rows.contains { $0.time >= e.time && inputActivity($0.msg) },
     "Subsequent input activity")
   return e
 }

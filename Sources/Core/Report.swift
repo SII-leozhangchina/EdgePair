@@ -6,7 +6,13 @@ enum LinkState: String, Codable {
 
 enum Phase: String, Codable {
   case inspected, waiting, writing, observing, recovered, expired, rolledBack, restored, stopped,
-    uncertain
+    uncertain, checkingPeer, checkingGroup, waitingPeer, waitingForList, activeLink, noGroup,
+    scannerRestart
+
+  var cancellable: Bool {
+    self == .waiting || self == .checkingPeer || self == .checkingGroup || self == .waitingPeer
+      || self == .waitingForList || self == .activeLink
+  }
 }
 
 /// Only this small summary leaves the helper. User names, identifiers,
@@ -25,6 +31,16 @@ struct Report: Codable {
   var ready = false
   var canRecover = false
   var canUndo = false
+  var direction: Direction?
+  var lastView: String?
+  var lastReceipt: String?
+  var canStart = false
+  var stall = false
+  var scanReset = false
+  var attempted = false
+  var peerReplied = false
+  var refreshedBack = false
+  var activity: Activity?
 
   static func inspect(_ users: Users, rows: [Row], host: Host) -> Report {
     var r = Report()
@@ -34,9 +50,20 @@ struct Report: Codable {
     r.supported = host.supported
     r.build = host.build
     r.level = notice()
+    r.activity = Activity.recent()
     if let last = latestConnection(rows) {
       r.lastChange = last.time
-      r.status = classify(last.msg)
+      if let process = pid("UniversalControl"), process == last.pid {
+        r.status = classify(last.msg)
+        if r.status == .connected
+          && rows.contains(where: { e in
+            e.pid == process && e.time > last.time
+              && (e.msg.hasPrefix("Login Status:") || e.msg.contains("XPC: Disconnect"))
+          })
+        {
+          r.status = .unknown
+        }
+      }
     }
     return r
   }

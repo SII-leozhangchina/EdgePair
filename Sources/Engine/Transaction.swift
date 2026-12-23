@@ -47,12 +47,23 @@ struct Snapshot {
     let added = try disk(root.appendingPathComponent("candidate-offline.plist"))
     let a = try validated(orig)
     let b = try validated(added)
-    guard let data = orig["Configuration"], a.links().isEmpty, b.links().count == 1 else {
+    guard let data = orig["Configuration"], a.links().count <= 1, b.links().count == 1 else {
       throw Failure("Unexpected layout")
     }
     let history = try History(data)
-    try require(history.path.count > 1, "Insufficient history")
-    let old = try history.at(history.path[1])
+    let old: Config
+    if a.links().isEmpty {
+      try require(history.path.count > 1, "Insufficient history")
+      old = try history.at(history.path[1])
+    } else {
+      // An already linked configuration can be its own reference. A merged
+      // head can lack a unique previous step. Never infer one on this path.
+      old = a
+      guard let newData = added["Configuration"], a.digest != b.digest,
+        try History(newData).index[a.digest] != nil,
+        a.merging(b).digest == b.digest && b.merging(a).digest == b.digest
+      else { throw Failure("Mismatched revision") }
+    }
     let link = b.links()[0].link
     try require(
       same(old, link) && same(b.merging(a), link) && same(a.merging(b), link), "Inconsistent backup"

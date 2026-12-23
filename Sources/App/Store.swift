@@ -28,6 +28,15 @@ import SwiftUI
       }
     }
   }
+  func start() {
+    guard
+      !scanning && !running && report.phase == .inspected && (report.canStart || report.canRecover)
+    else { return }
+    running = true
+    began = Date()
+    page = .home
+    launch(report.canStart ? "start" : "recover")
+  }
   func submit(undo: Bool) {
     guard !running && !scanning && (undo ? report.canUndo : report.canRecover) else { return }
     running = true
@@ -36,7 +45,7 @@ import SwiftUI
     launch(undo ? "undo" : "recover")
   }
   func stop() {
-    guard running && report.phase == .waiting && !cancelling else { return }
+    guard running && report.phase.cancellable && !cancelling else { return }
     cancelling = true
     if let p = process, p.isRunning { p.terminate() }
   }
@@ -46,9 +55,10 @@ import SwiftUI
     } else if scanning {
       report = Report(phase: .stopped)
     } else {
-      report.phase = cancelling && report.phase == .waiting ? .stopped : .uncertain
+      report.phase = cancelling && report.phase.cancellable ? .stopped : .uncertain
     }
     if !scanning {
+      report.canStart = false
       report.canRecover = false
       report.canUndo = false
     }
@@ -63,7 +73,10 @@ import SwiftUI
     let pipe = Pipe()
     p.executableURL = Bundle.main.bundleURL.appendingPathComponent(
       "Contents/Helpers/EdgePairEngine")
-    p.arguments = mode == "inspect" ? [mode] : [mode, "--confirm-layout-change"]
+    p.arguments =
+      mode == "inspect"
+      ? [mode] : [mode, mode == "start" ? "--confirm-native-recovery" : "--confirm-layout-change"]
+    if mode == "start" && report.stall { p.arguments?.append("--allow-idle-scanner-restart") }
     p.standardOutput = pipe
     p.standardError = FileHandle.nullDevice
     process = p

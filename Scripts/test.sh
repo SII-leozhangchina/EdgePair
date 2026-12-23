@@ -15,3 +15,13 @@ if [[ -d .build/EdgePair.app ]]; then
         exit 1
     fi
 fi
+xcrun swiftc Sources/Core/*.swift Tests/PeerTests.swift -o .build/PeerTests
+.build/PeerTests
+xcrun swiftc Sources/Core/*.swift Tests/StartTests.swift -o .build/StartTests
+.build/StartTests
+if [[ -d .build/EdgePair.app/Contents/Helpers ]]; then
+    if grep -rE 'AirDrop[.]app|/usr/bin/open|showDiscovery[(]' Sources/Engine; then
+        echo "Unexpected Finder launch in helper." >&2
+        exit 1
+    fi
+fi
