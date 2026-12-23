@@ -30,12 +30,17 @@ import SwiftUI
   }
   func start() {
     guard
-      !scanning && !running && report.phase == .inspected && (report.canStart || report.canRecover)
+      !scanning && !running && report.phase == .inspected
+        && (report.canStart || report.canRecover || report.canEnable || report.canRepairDisplay)
     else { return }
     running = true
     began = Date()
     page = .home
-    launch(report.canStart ? "start" : "recover")
+    if report.canRepairDisplay {
+      launch("after-display")
+      return
+    }
+    launch(report.canStart || report.canEnable ? "start" : "recover")
   }
   func submit(undo: Bool) {
     guard !running && !scanning && (undo ? report.canUndo : report.canRecover) else { return }
@@ -58,6 +63,8 @@ import SwiftUI
       report.phase = cancelling && report.phase.cancellable ? .stopped : .uncertain
     }
     if !scanning {
+      report.canRepairDisplay = false
+      report.canEnable = false
       report.canStart = false
       report.canRecover = false
       report.canUndo = false
@@ -76,7 +83,13 @@ import SwiftUI
     p.arguments =
       mode == "inspect"
       ? [mode] : [mode, mode == "start" ? "--confirm-native-recovery" : "--confirm-layout-change"]
-    if mode == "start" && report.stall { p.arguments?.append("--allow-idle-scanner-restart") }
+    if mode == "after-display" {
+      p.arguments = ["after-display", "--confirm-restore-link"]
+    } else if mode == "start" && report.canEnable {
+      p.arguments?.append("--enable-local-uc")
+    } else if mode == "start" && report.stall {
+      p.arguments?.append("--allow-idle-scanner-restart")
+    }
     p.standardOutput = pipe
     p.standardError = FileHandle.nullDevice
     process = p

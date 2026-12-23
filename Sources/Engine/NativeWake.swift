@@ -15,7 +15,9 @@ final class NativeWake {
 
   init(_ agent: Int) {
     let terms = [
-      "Selected circle:", "update connections:", "Login Status:",
+      "Display Layout Links:", "Remote Connected Devices:", "Universal Control Disabled ===",
+      "Device views:", "Device Unavailable", "Selected circle:", "update connections:",
+      "Login Status:",
       "Remote Synced Devices:", "XPC: Disconnect", "Receive Message: clock:",
     ]
     let condition = terms.map { "eventMessage CONTAINS \"\($0)\"" }.joined(separator: " OR ")

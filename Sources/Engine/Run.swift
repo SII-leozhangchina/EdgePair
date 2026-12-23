@@ -36,7 +36,11 @@ final class Engine {
     }
   }
 
-  func check(_ users: Users, _ agent: Int) throws {
+  func check(_ users: Users, _ agent: Int, inspection: Bool = false) throws {
+    if !inspection {
+      report.localSwitch = LocalSwitch.read()
+      try require(report.localSwitch == .normal, "Native setting changed")
+    }
     if !beganWrite { try wake?.check() }
     let now = Users()
     try require(now.baseline && now == users && pid("UniversalControl") == agent, "Session changed")
@@ -55,7 +59,28 @@ final class Engine {
     else {
       throw Failure("Not eligible")
     }
-    try check(users, agent)
+    try check(users, agent, inspection: true)
+    let display = try Receiver.read()
+    report.receiverBusy = display.busy
+    if report.links == 0 && report.status == .empty && !LocalSwitch.managed && !display.ambiguous,
+      (try? DisplayRecovery(values, rows, agent, display)) != nil,
+      display.busy || (report.localSwitch == .normal && display.endedWithUCOn(rows, agent, stamp()))
+    {
+      report.canRepairDisplay = true
+      return (users, agent, rows, values)
+    }
+    if display.busy { return (users, agent, rows, values) }
+    if report.localSwitch != .normal {
+      report.canEnable =
+        report.links == 1 && (try? Existing(values)) != nil
+        && LocalSwitch.canEnable(
+          rows, agent, setting: report.localSwitch, forced: LocalSwitch.managed)
+      return (users, agent, rows, values)
+    }
+    if LocalSwitch.daemon(rows, agent)?.msg == "=== Universal Control Disabled ===" {
+      report.localSwitch = .unknown
+      return (users, agent, rows, values)
+    }
     if let plan = try? Plan(values, rows), plan.gate.disconnected(rows, agent) {
       report.canRecover = true
       report.ready = plan.gate.ready(rows, agent, asOf: stamp())
@@ -80,11 +105,18 @@ final class Engine {
 
   func safeToUndo(_ rows: [Row], _ s: Snapshot, _ agent: Int) -> Bool {
     guard let last = try? emptySince(rows), last.pid == agent else { return false }
-    let candidates = ids(last.msg)
-    return candidates.count == 1 && s.endpoints.contains(candidates[0])
+    guard let id = undoPeer(last), s.endpoints.contains(id) else { return false }
+    if let layout = rows.last(where: {
+      $0.pid == agent && $0.time >= last.time && $0.msg.hasPrefix("Display Layout Links:")
+    }), layout.msg != "Display Layout Links: []" {
+      return false
+    }
+    return true
   }
 
   func begin() throws {
+    try require(try !Receiver.read().busy, "AirPlay receiver changed")
+    try require(LocalSwitch.read() == .normal, "Switch changed before write")
     try wake?.check()
     for sig in [SIGINT, SIGTERM, SIGHUP, SIGPIPE] { signal(sig, SIG_IGN) }
     wake?.close()
@@ -196,12 +228,16 @@ final class Engine {
   func run() {
     _ = umask(0o077)
     var args = Array(CommandLine.arguments.dropFirst())
+    let display = args == ["after-display", "--confirm-restore-link"]
+    let enable = args == ["start", "--confirm-native-recovery", "--enable-local-uc"]
+    if enable { args.removeLast() }
     if args == ["start", "--confirm-native-recovery", "--allow-idle-scanner-restart"] {
       allowedScanner = true
       args.removeLast()
     }
     guard
-      args == ["recover", "--confirm-layout-change"] || args == ["undo", "--confirm-layout-change"]
+      display || args == ["recover", "--confirm-layout-change"]
+        || args == ["undo", "--confirm-layout-change"]
         || args == ["start", "--confirm-native-recovery"]
     else {
       _ = try? inspect()
@@ -225,14 +261,26 @@ final class Engine {
           wake?.close()
           wake = nil
         }
-        if args.first == "start" && report.canStart {
+        if display {
+          try afterDisplay(users, agent, rows, values)
+        } else if enable {
+          let since = try enableLocal(users, agent, values)
+          try runExisting(users, agent, rows, values, activated: since)
+        } else if args.first == "start" && report.canStart {
           try runExisting(users, agent, rows, values)
         } else {
           try require(report.canRecover && args.first == "recover", "Unavailable")
           try recover(users, agent, rows, values)
         }
       }
-    } catch { send(beganWrite ? .uncertain : .stopped) }
+    } catch {
+      report.localSwitch = LocalSwitch.read()
+      if report.phase == .enabling {
+        send(.enableUnconfirmed)
+      } else {
+        send(beganWrite ? .uncertain : .stopped)
+      }
+    }
   }
 }
 @main struct Main { static func main() { Engine().run() } }

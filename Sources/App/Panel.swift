@@ -35,7 +35,10 @@ struct Panel: View {
   var home: Bool { store.page == .home }
   var preparing: Bool { store.running && r.phase == .inspected }
   var busy: Bool { store.scanning || store.running }
-  var connected: Bool { r.status == .connected && (r.phase == .inspected || r.phase == .recovered) }
+  var connected: Bool {
+    r.localSwitch == .normal && r.status == .connected
+      && (r.phase == .inspected || r.phase == .recovered)
+  }
   func t(_ en: String, _ zh: String) -> String { chinese ? zh : en }
   func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .standard) }
   var title: String {
@@ -43,7 +46,23 @@ struct Panel: View {
     if preparing || (store.scanning && store.checked == nil) {
       return t("Checking this Mac…", "正在检查这台 Mac…")
     }
+    if r.phase == .inspected && r.receiverBusy && !connected {
+      return t("AirPlay session detected", "检测到隔空播放会话")
+    }
+    if r.phase == .inspected && r.canRepairDisplay {
+      return t("Restore the display link", "扩展后布局已清空")
+    }
+    if r.phase == .expired && r.attempted { return t("Layout restored", "布局已恢复") }
+    if r.localSwitch == .off && (r.phase == .inspected || r.phase == .stopped) {
+      return t("Universal Control is off", "本机通用控制已关闭")
+    }
+    if r.localSwitch == .unknown && r.phase == .inspected { return t("Check Displays", "请核对显示器设置") }
     switch r.phase {
+    case .waitingDisplay: return t("Waiting for AirPlay to end", "等待扩展屏断开")
+    case .checkingDisplay: return t("Checking both Macs", "正在核对恢复条件")
+    case .displaySaved: return t("Layout restored", "布局已恢复")
+    case .enabling: return t("Turning on Universal Control", "正在开启通用控制")
+    case .enableUnconfirmed: return t("Check Displays", "未确认开启")
     case .scannerRestart: return t("Restarting discovery", "正在重载附近发现")
     case .checkingPeer: return t("Checking both Macs", "正在核对两端状态")
     case .checkingGroup: return t("Both Macs visible", "两台 Mac 已互认")
@@ -86,7 +105,45 @@ struct Panel: View {
     if preparing || (store.scanning && store.checked == nil) {
       return t("Reading local Universal Control records.", "正在读取本机的通用控制记录。")
     }
+    if r.phase == .inspected && r.canRepairDisplay {
+      return r.receiverBusy
+        ? t(
+          "Stop AirPlay on the other Mac. After it ends, restore the saved link and wait for input.",
+          "请在 MacBook 停止扩展。\n结束后将补回原布局，再等待键鼠连接。")
+        : t(
+          "Restore the last working link before both Macs reconnect. It can sync to the other Mac.",
+          "将先补回上一次连接的屏幕布局，再等双方互认。\n改动可能同步到 MacBook。")
+    }
+    if r.phase == .inspected && r.receiverBusy && !connected {
+      return t("Stop AirPlay on the sending Mac, then refresh.", "请先在发送端停止隔空播放，再刷新检查。")
+    }
+    if r.attempted && (r.phase == .expired || r.phase == .stopped) {
+      return t("Link saved. Keyboard connection unconfirmed.", "已保存屏幕布局，尚未确认键鼠连接。")
+    }
+    if r.localSwitch == .off && (r.phase == .inspected || r.phase == .stopped) {
+      if r.canEnable && r.phase == .inspected {
+        return t(
+          "Turn on sharing for this account and try to reconnect. Sharing stays on afterward.",
+          "将开启当前账户的键鼠共享，再尝试重连。\n停止等待后开关仍会保持开启。")
+      }
+      return t("Check Displays → Advanced. No automatic retry.", "请核对「显示器 → 高级」里的键鼠共享。\n不会自动重新开启。")
+    }
+    if r.localSwitch == .unknown && r.phase == .inspected {
+      return t("Check keyboard sharing in Displays → Advanced.", "暂时无法确认通用控制开关，请检查「显示器 → 高级」。")
+    }
     switch r.phase {
+    case .waitingDisplay:
+      return t(
+        "Stop extending the display on the sending Mac. No changes yet.",
+        "请在 MacBook 停止扩展。\n会话结束前不会修改设置。")
+    case .checkingDisplay:
+      return t("Waiting for macOS and a fresh idle view.", "等待系统开启通用控制，并确认两端空闲。")
+    case .displaySaved:
+      return t("Waiting for native input. Stopping keeps the layout.", "等待系统接通键鼠。停止等待会保留布局。")
+    case .enabling: return t("Waiting for confirmation from macOS.", "等待 macOS 确认键鼠共享已开启。")
+    case .enableUnconfirmed:
+      return t(
+        "The switch may be on. Check Displays → Advanced.", "设置可能已经改变，请核对「显示器 → 高级」。\n未更改屏幕布局。")
     case .checkingPeer: return t("Checking the current user, link and peer.", "核对前台账户、原有布局与对端记录。")
     case .scannerRestart: return t("No layout changes. Waiting for macOS.", "等待系统拉起本账户的共享服务，未更改布局。")
     case .checkingGroup:
@@ -178,7 +235,7 @@ struct Panel: View {
       if home {
         Mark().frame(width: 24, height: 24)
         Text("EdgePair").font(.system(size: 15, weight: .semibold, design: .rounded))
-        Text("1.2").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        Text("1.4.1").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
       } else {
         Button {
           store.page = .home
@@ -268,12 +325,22 @@ struct Panel: View {
       if store.running {
         Button(t("Stop waiting", "停止等待")) { store.stop() }.buttonStyle(Press()).disabled(
           store.cancelling || !r.phase.cancellable)
-      } else if (r.canStart || r.canRecover) && r.phase == .inspected {
-        Button(t("Start", "开始运行")) { store.start() }.buttonStyle(Press(primary: true)).disabled(
+      } else if (r.canStart || r.canRecover || r.canEnable || r.canRepairDisplay)
+        && r.phase == .inspected
+      {
+        Button(
+          r.canRepairDisplay
+            ? (r.receiverBusy
+              ? t("Restore when AirPlay ends", "扩展结束后恢复") : t("Restore and wait", "恢复布局并等待"))
+            : r.canEnable ? t("Turn on and start", "开启并运行") : t("Start", "开始运行")
+        ) { store.start() }
+        .buttonStyle(Press(primary: true)).disabled(
           busy
         )
         .help(
-          t("Only if disconnected. Changes may sync to the other Mac.", "仅在已断开时使用，改动可能同步到另一台 Mac。"))
+          t(
+            "Only if disconnected. Changes may sync to the other Mac.", "仅在已断开时使用，改动可能同步到另一台 Mac。"
+          ))
       } else if r.phase != .inspected {
         Button(t("Check again", "重新检查")) { store.inspect() }.buttonStyle(Press(primary: true))
           .disabled(busy)
@@ -290,11 +357,17 @@ struct Panel: View {
           }
         } else if store.running || store.scanning {
           Text(t("Working locally…", "正在本机处理…"))
-        } else if r.phase == .inspected && (r.canStart || r.canRecover) {
+        } else if r.phase == .inspected && r.canRepairDisplay {
+          Text(t("Backup first · Layout may sync", "先备份 · 布局可能同步到另一台 Mac"))
+        } else if r.phase == .inspected
+          && (r.canStart || r.canRecover || r.canEnable)
+        {
           Text(
-            r.stall
-              ? t("Only when idle · No AirDrop transfers", "仅限跨屏已断开且没有传输任务时使用")
-              : t("Disconnected only · Backs up before syncing", "仅在已断开时使用 · 同步前自动备份"))
+            r.canEnable
+              ? t("This account only · Back up before layout changes", "仅当前账户 · 修改布局前自动备份")
+              : r.stall
+                ? t("Only when idle · No AirDrop transfers", "仅限跨屏已断开且没有传输任务时使用")
+                : t("Disconnected only · Backs up before syncing", "仅在已断开时使用 · 同步前自动备份"))
         } else if let date = store.checked {
           Text(t("Checked ", "检查于 ") + time(date))
         } else {

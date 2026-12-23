@@ -32,6 +32,14 @@ struct PeerEvidence {
       let peer = ids(r.msg).first, pair.contains(peer),
       let home = pair.first(where: { $0 != peer })
     else { return nil }
+    if let boundary = events.last(where: {
+      $0.msg.hasPrefix("Login Status:") || $0.msg == "=== Universal Control Disabled ==="
+        || $0.msg == "=== Universal Control Enabled ==="
+    }) {
+      guard !boundary.msg.hasSuffix("Disabled ==="), view.time >= boundary.time,
+        r.time >= boundary.time
+      else { return nil }
+    }
     let single = "[\(peer)]"
     let doubles = ["[\(peer),\(home)]", "[\(home),\(peer)]"]
     let remoteLists = [single] + doubles
@@ -97,7 +105,16 @@ struct PeerEvidence {
   // Used only to request a fresh version of the SAME link. Never establishes
   // that an intentional disconnection can be undone or that any other layout is safe.
   func safeForRefresh(_ rows: [Row], pid: Int, now: String) -> Bool {
+    // A new view must not borrow proof of an idle layout from a previous login.
+    let boundary = rows.last {
+      $0.pid == pid
+        && ($0.msg.hasPrefix("Login Status:") || $0.msg == "=== Universal Control Disabled ==="
+          || $0.msg == "=== Universal Control Enabled ===")
+    }
+    let current = rows.filter { $0.pid == pid && $0.time >= (boundary?.time ?? "") }
     guard direction == .mutual, quiet(rows, pid: pid, now: now),
+      current.contains(where: { $0.msg == "Display Layout Links: []" }),
+      current.contains(where: { $0.msg.hasPrefix("IDS \(peer): Receive Message: clock:") }),
       let sync = rows.last(where: { $0.pid == pid && $0.msg.contains("Remote Synced Devices:") }),
       (0...900).contains(Self.elapsed(sync.time, now) ?? -1),
       (3...900).contains(Self.elapsed(time, now) ?? -1)

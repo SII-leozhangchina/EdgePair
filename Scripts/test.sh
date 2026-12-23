@@ -25,3 +25,7 @@ if [[ -d .build/EdgePair.app/Contents/Helpers ]]; then
         exit 1
     fi
 fi
+xcrun swiftc Sources/Core/*.swift Tests/SwitchTests.swift -o .build/SwitchTests
+.build/SwitchTests
+xcrun swiftc Sources/Core/*.swift Tests/ReceiverTests.swift -o .build/ReceiverTests
+.build/ReceiverTests

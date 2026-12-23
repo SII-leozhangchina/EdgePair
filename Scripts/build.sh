@@ -28,7 +28,7 @@ if [[ "${1:-}" != "--diagnostics-only" ]]; then
         Sources/Engine/LayoutABI.swift -o "$stage/UniversalControl.swiftmodule"
     xcrun swiftc -O -file-prefix-map "$PWD"=. -debug-prefix-map "$PWD"=. -I "$stage" \
         -F "$sdk/System/Library/PrivateFrameworks" -framework UniversalControl \
-        Sources/Core/*.swift Sources/Engine/{LayoutData,Plan,Run,Transaction,Existing,Scanner,NativeWake}.swift -o "$out/Helpers/EdgePairEngine"
+        Sources/Core/*.swift Sources/Engine/{LayoutData,Plan,Run,Transaction,Existing,Scanner,NativeWake,Enable,DisplayRecovery,DisplayRun}.swift -o "$out/Helpers/EdgePairEngine"
     codesign --force --sign - "$out/Helpers/EdgePairEngine"
 fi
 app="$stage/EdgePair.app"

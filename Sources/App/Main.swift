@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let button = item.button
     button?.image = NSImage(
       systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: "EdgePair")
-    button?.toolTip = "EdgePair 1.2"
+    button?.toolTip = "EdgePair 1.4.1"
     button?.target = self
     button?.action = #selector(toggle)
     popover.contentViewController = NSHostingController(rootView: Panel(model))

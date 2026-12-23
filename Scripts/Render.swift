@@ -29,6 +29,12 @@ import SwiftUI
       return
     }
     for (name, zh, dark, page, state) in [
+      ("displayLive", true, false, Store.Page.home, Phase.inspected),
+      ("displayLiveEN", false, true, .home, .inspected),
+      ("displayDone", true, true, .home, .inspected),
+      ("displayDoneEN", false, false, .home, .inspected),
+      ("switchOff", true, false, Store.Page.home, Phase.inspected),
+      ("switchOffEN", false, true, .home, .inspected),
       ("light", false, false, Store.Page.home, Phase.inspected),
       ("dark", true, true, .home, .inspected),
       ("details", false, true, .details, .inspected),
@@ -54,6 +60,18 @@ import SwiftUI
         phase: state, accounts: 2, front: true, eligible: true, supported: true, build: "26B131",
         status: offline ? .empty : .connected, lastChange: "2026-01-01 09:41:00.000", level: 1,
         links: offline ? 0 : 1, canRecover: offline)
+      if name.hasPrefix("display") {
+        store.report.canRepairDisplay = true
+        store.report.receiverBusy = name.hasPrefix("displayLive")
+        store.report.status = .empty
+        store.report.links = 0
+        store.report.localSwitch = store.report.receiverBusy ? .off : .normal
+      }
+      if name.hasPrefix("switchOff") {
+        store.report.canEnable = true
+        store.report.localSwitch = .off
+        store.report.status = .unknown
+      }
       if name.hasPrefix("stall") || name.hasPrefix("oneway") || name == "missing"
         || name == "nogroup"
       {

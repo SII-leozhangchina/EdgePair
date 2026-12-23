@@ -128,9 +128,12 @@ func closeTimes(_ a: String, _ b: String) -> Bool {
 }
 
 let keys = [
+  "Configuration Changed:", "New Config:", "User preference disabled",
+  "Universal Control Disabled ===", "Universal Control Enabled ===",
   "Device views:", "Remote Connected Devices:", "Display Layout Links:", "Source Ready:",
   "Target Begin:", "Source Begin:", "Magic Edge:", "Device Available", "Device Found SF",
-  "Receive Message: clock:", "Device Unavailable", "Device Lost SF", "Remote Synced Devices:",
+  "Send Message: clock:", "Receive Message: clock:", "Device Unavailable", "Device Lost SF",
+  "Remote Synced Devices:",
   "Selected circle:", "update connections:", "Target Ready:", "Login Status:",
   "Excluded the following unavailable devices", "XPC: Disconnect",
 ]
@@ -190,7 +193,8 @@ func inputActivity(_ msg: String) -> Bool {
 func cancelledByUser(_ rows: [Row], pid: Int, since: String) -> Bool {
   rows.contains {
     $0.pid == pid && $0.time >= since
-      && ($0.msg.hasPrefix("Login Status:") || $0.msg.contains("XPC: Disconnect"))
+      && ($0.msg.hasPrefix("Login Status:") || $0.msg.contains("XPC: Disconnect")
+        || $0.msg == "=== Universal Control Disabled ===")
   }
 }
 func newLink(_ rows: [Row], pid: Int, since: String, peer: String) -> Row? {
@@ -213,4 +217,19 @@ func emptySince(_ rows: [Row]) throws -> Row {
     !rows.contains { $0.time >= e.time && inputActivity($0.msg) },
     "Subsequent input activity")
   return e
+}
+
+// In the disconnecting -> empty event the service repeats the peer twice.
+// Accept that exact single-peer form, never two different endpoints.
+func undoPeer(_ event: Row) -> String? {
+  guard event.cat == "CONN", !event.msg.contains("private"), event.msg.hasSuffix(" -> []") else {
+    return nil
+  }
+  let a = ids(event.msg)
+  guard let id = a.first else { return nil }
+  if a.count == 1 { return id }
+  if event.msg == "Disconnected \(id), update connections: [\(id) (disconnecting)] -> []" {
+    return id
+  }
+  return nil
 }

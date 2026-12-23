@@ -7,10 +7,13 @@ enum LinkState: String, Codable {
 enum Phase: String, Codable {
   case inspected, waiting, writing, observing, recovered, expired, rolledBack, restored, stopped,
     uncertain, checkingPeer, checkingGroup, waitingPeer, waitingForList, activeLink, noGroup,
-    scannerRestart
+    scannerRestart, enabling, enableUnconfirmed
+
+  case waitingDisplay, checkingDisplay, displaySaved
 
   var cancellable: Bool {
-    self == .waiting || self == .checkingPeer || self == .checkingGroup || self == .waitingPeer
+    self == .displaySaved || self == .waitingDisplay || self == .checkingDisplay || self == .waiting
+      || self == .checkingPeer || self == .checkingGroup || self == .waitingPeer
       || self == .waitingForList || self == .activeLink
   }
 }
@@ -34,6 +37,10 @@ struct Report: Codable {
   var direction: Direction?
   var lastView: String?
   var lastReceipt: String?
+  var localSwitch: LocalSwitch = .normal
+  var canEnable = false
+  var canRepairDisplay = false
+  var receiverBusy = false
   var canStart = false
   var stall = false
   var scanReset = false
@@ -49,6 +56,7 @@ struct Report: Codable {
     r.eligible = users.baseline
     r.supported = host.supported
     r.build = host.build
+    r.localSwitch = LocalSwitch.read()
     r.level = notice()
     r.activity = Activity.recent()
     if let last = latestConnection(rows) {
@@ -58,7 +66,8 @@ struct Report: Codable {
         if r.status == .connected
           && rows.contains(where: { e in
             e.pid == process && e.time > last.time
-              && (e.msg.hasPrefix("Login Status:") || e.msg.contains("XPC: Disconnect"))
+              && (e.msg.hasPrefix("Login Status:") || e.msg.contains("XPC: Disconnect")
+                || e.msg == "=== Universal Control Disabled ===")
           })
         {
           r.status = .unknown

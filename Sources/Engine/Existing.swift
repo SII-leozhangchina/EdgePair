@@ -122,6 +122,7 @@ extension Engine {
       !final.contains(where: {
         $0.time >= issued
           && ($0.msg.contains("update connections:") || $0.msg.hasPrefix("Login Status:")
+            || $0.msg == "=== Universal Control Disabled ==="
             || inputActivity($0.msg)
             || $0.msg.contains("XPC: Disconnect"))
       }),
@@ -137,16 +138,18 @@ extension Engine {
     send(last.direction == .oneWay ? .noGroup : .rolledBack)
   }
 
-  func runExisting(_ users: Users, _ agent: Int, _ original: [Row], _ values: Values) throws {
+  func runExisting(
+    _ users: Users, _ agent: Int, _ original: [Row], _ values: Values, activated: String? = nil
+  ) throws {
     let plan = try Existing(values)
-    let started = stamp()
+    let started = activated ?? stamp()
     let initial = PeerEvidence.read(original, pid: agent, pair: plan.ends, now: started)
     try require(initial?.direction != .inUse, "Possible active input")
     var other = initial?.peer
     let deadline = Date().addingTimeInterval(1800)
     let uptime = ProcessInfo.processInfo.systemUptime
     var recent = original.filter { $0.pid == agent }
-    var from = Date().addingTimeInterval(-5)
+    var from = Date().addingTimeInterval(activated == nil ? -5 : -30)
     send(.checkingPeer)
     if let initial, initial.direction == .localLost {
       _ = try resetIfStillStalled(users, agent, values, initial)
@@ -164,7 +167,8 @@ extension Engine {
       try require(
         !recent.contains(where: {
           $0.time >= started
-            && ($0.msg.hasPrefix("Login Status:") || $0.msg.contains("XPC: Disconnect"))
+            && ($0.msg.hasPrefix("Login Status:") || $0.msg.contains("XPC: Disconnect")
+              || $0.msg == "=== Universal Control Disabled ===")
         }),
         "Session or intent changed")
       if let state = PeerEvidence.read(recent, pid: agent, pair: plan.ends, now: stamp()) {

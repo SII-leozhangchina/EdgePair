@@ -48,6 +48,9 @@ extension Engine {
       next.peer == expected.peer, stalled(next, fresh, agent) == service, serviceMatches(service)
     else { return false }
     try check(users, agent)
+    try require(try !Receiver.read().busy, "AirPlay in progress")
+    try check(users, agent)
+    try require(serviceMatches(service), "Service changed")
     allowedScanner = false
     try require(kill(pid_t(service), SIGTERM) == 0, "Could not request service exit")
     report.scanReset = true
