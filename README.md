@@ -13,6 +13,10 @@
   If EdgePair helped you, don’t forget to give it a ⭐ <strong>Star</strong> on GitHub.
 </p>
 
+**Mac mini experiments** · [1.2.0 discovery diagnostics](https://github.com/SII-leozhangchina/EdgePair/tree/milestones/v1.2.0) · [1.4.1 layout recovery after AirPlay](https://github.com/SII-leozhangchina/EdgePair/tree/milestones/v1.4.1) · [Downloads and checksums](https://github.com/SII-leozhangchina/EdgePair/tree/builds)
+
+This branch keeps the 1.0.0 source. Neither experiment can force the other Mac to accept a peer. Both Macs can agree on a layout while keyboard and pointer sharing remains disconnected.
+
 <p align="center">
   <img src="Docs/light.png" width="42%" alt="Connected state with two signed-in users and one display link">
   <img src="Docs/ready.png" width="42%" alt="A disconnected session that qualifies for recovery, in Simplified Chinese">

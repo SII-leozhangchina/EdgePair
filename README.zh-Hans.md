@@ -8,6 +8,10 @@
   如果 EdgePair 帮到了你，别忘了给项目点个 ⭐ <strong>Star</strong>！
 </p>
 
+**Mac mini 实验版本**　[1.2.0 发现诊断](https://github.com/SII-leozhangchina/EdgePair/tree/milestones/v1.2.0) · [1.4.1 扩展屏结束后恢复布局](https://github.com/SII-leozhangchina/EdgePair/tree/milestones/v1.4.1) · [下载和校验](https://github.com/SII-leozhangchina/EdgePair/tree/builds)
+
+本分支保留 1.0.0。两个实验版都无法强制另一台 Mac 接纳本机。即使两端已经同步屏幕排列，键鼠仍可能无法跨屏。
+
 <p align="center">
 <img src="Docs/dark.png" width="42%" alt="深色模式下的已连接界面">
 <img src="Docs/ready.png" width="42%" alt="符合重连条件的界面">
